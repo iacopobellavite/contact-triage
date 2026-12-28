@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact triage</title>
+<meta name="claude:search" content="A tool for sorting phone contacts into four piles: in touch, reconnect, dormant and don't remember. Import a .vcf or .csv file or paste names, then sort one index card at a time with buttons or keys, add notes, search the list and export a CSV. Also: address book cleanup, contact sorter, Rolodex.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: personal, quick, a little tactile — a tool you blitz through, not a dashboard.
+   IDEA: a Rolodex / stack of index cards on a desk, one name per card.
+   PICTURE: the current card, large, red top rule and blue ruled lines, name typed on it.
+   COLOUR and TYPE: white paper, index-card blue #2f5fd0 and red #d8342b, ink; Courier Prime name, Plex Sans UI.
+   LAYOUT: card centred with four sorting tabs under it; counts as a thin stacked bar; list view below. */
+:root{color-scheme:light dark;
+--bg:light-dark(#e9ebef,#121419);--paper:light-dark(#fff,#1d2027);--ink:light-dark(#16181d,#eceef2);--mute:light-dark(#5d6370,#9aa1ad);
+--rule:light-dark(#c9d6f3,#2a3550);--blue:light-dark(#2f5fd0,#7d9ef0);--red:light-dark(#d8342b,#ff6a5f);--line:light-dark(#d8dbe1,#2c3039);
+--c1:light-dark(#2f5fd0,#7d9ef0);--c2:light-dark(#d8342b,#ff6a5f);--c3:light-dark(#8a909c,#7b8290);--c4:light-dark(#c3c7cf,#4a505c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(5vw,16px);max-width:1000px;margin:0 auto}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.05;margin:0;text-wrap:balance;font-weight:600}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:18px}
+.sub{color:var(--mute);margin:6px 0 0;font-size:15px}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--paper);cursor:pointer}
+.btn:hover{border-color:var(--mute)}
+.btn.pri{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.bar{display:flex;height:10px;border-radius:6px;overflow:hidden;background:var(--paper);border:1px solid var(--line)}
+.bar i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin:8px 0 22px}
+.legend b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.deck{position:relative;max-width:620px;margin:0 auto}
+.deck::before,.deck::after{content:"";position:absolute;inset:0;background:var(--paper);border-radius:6px;box-shadow:0 1px 2px #0002}
+.deck::before{transform:translate(8px,8px) rotate(1.2deg)}.deck::after{transform:translate(4px,4px) rotate(-.6deg)}
+.card{position:relative;z-index:1;background:var(--paper);border-radius:6px;box-shadow:0 10px 30px -12px #0005,0 1px 2px #0002;
+padding:38px clamp(18px,5vw,44px) 26px;min-height:280px;
+background-image:linear-gradient(var(--red),var(--red)),repeating-linear-gradient(transparent 0 33px,var(--rule) 33px 34px);
+background-size:100% 2px,100% 100%;background-position:0 64px,0 64px;background-repeat:no-repeat,no-repeat}
+.card .pos{position:absolute;top:18px;right:22px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.card .was{position:absolute;top:18px;left:clamp(18px,5vw,44px);font-size:13px;color:var(--mute)}
+.name{font-family:"Courier Prime",ui-monospace,monospace;font-weight:700;font-size:clamp(28px,6vw,46px);line-height:1.1;margin:44px 0 18px;overflow-wrap:anywhere;min-height:1.1em}
+.card.fly{animation:fly .22s ease-out}
+@keyframes fly{from{transform:translateY(10px);opacity:.3}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.card.fly{animation:none}}
+.note{width:100%;font-size:16px;border:0;border-bottom:1px dashed var(--line);background:transparent;padding:8px 0;font-family:"Courier Prime",monospace}
+.note:focus{outline:none;border-bottom-color:var(--blue)}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:620px;margin:26px auto 0}
+.tab{min-height:64px;border-radius:10px;border:1px solid var(--line);background:var(--paper);cursor:pointer;text-align:left;padding:8px 12px;border-top:5px solid var(--k);line-height:1.25}
+.tab:hover{border-color:var(--k)}.tab.on{background:color-mix(in srgb,var(--k) 14%,var(--paper))}
+.tab kbd{float:right;font:600 12px "IBM Plex Sans";color:var(--mute);border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.tab span{font-size:14px;font-weight:600;display:block}
+.small{display:flex;justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap}
+.small .btn{min-height:40px;font-size:14px}
+.hint{text-align:center;color:var(--mute);font-size:13px;margin-top:10px}
+.done{text-align:center;padding:30px 10px}
+.done .name{margin-top:20px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:20px;margin-top:10px}
+.panel h2{font-size:20px;margin:0 0 6px}
+textarea{width:100%;min-height:140px;border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);font-size:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}
+.chip{min-height:38px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font-size:14px}
+.chip.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.search{min-height:44px;width:min(100%,320px);border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--paper);font-size:16px}
+table{width:100%;border-collapse:collapse;background:var(--paper);border-radius:10px;overflow:hidden}
+td,th{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td select,td input{min-height:38px;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:0 8px;font-size:15px;width:100%}
+td.nm{font-weight:500}
+.status{font-size:13px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+.toast.show{opacity:1}
+[hidden]{display:none!important}
+@media(max-width:600px){.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-6.5em;color:var(--mute)}}
+</style>
+</head>
+<body>
+<div class="band">
+  <div class="top">
+    <div><h1>Who's still in my life?</h1><p class="sub" id="sub">Sort every contact into one of four piles.</p></div>
+    <div class="acts">
+      <button class="btn" id="vSort">Sort</button>
+      <button class="btn" id="vList">List</button>
+      <button class="btn" id="vImp">Import</button>
+    </div>
+  </div>
+  <div class="bar" id="bar"></div>
+  <div class="legend" id="legend"></div>
+
+  <section id="sortView">
+    <div class="deck"><div class="card" id="card">
+      <span class="was" id="was"></span><span class="pos" id="pos"></span>
+      <div class="name" id="name"></div>
+      <input class="note" id="note" placeholder="Note (optional): where you met, what they do…" autocomplete="off">
+    </div></div>
+    <div class="tabs" id="tabs"></div>
+    <div class="small">
+      <button class="btn" id="undo">Undo</button>
+      <button class="btn" id="skip">Skip for now</button>
+      <button class="btn" id="back">Previous</button>
+    </div>
+    <p class="hint">Keys: 1–4 to sort · S skip · Z undo · N note · Enter leaves the note</p>
+  </section>
+
+  <section id="listView" hidden>
+    <div class="row" style="justify-content:space-between">
+      <input class="search" id="q" type="search" placeholder="Search names or notes">
+      <div class="acts"><button class="btn" id="copy">Copy CSV</button><button class="btn" id="dl">Download CSV</button></div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <table class="stack"><thead><tr><th>Name</th><th>Pile</th><th>Note</th></tr></thead><tbody id="rows"></tbody></table>
+    <p class="status" id="lcount"></p>
+  </section>
+
+  <section id="impView" hidden>
+    <div class="panel">
+      <h2>Load your contacts</h2>
+      <p class="sub">Pick a .vcf export (iCloud, Mac Contacts, Google), a .csv, or paste one name per line. Only names are kept. Re-importing adds new names and keeps what you've already sorted.</p>
+      <div class="row"><input type="file" id="file" accept=".vcf,.vcard,.csv,.txt,text/vcard,text/csv,text/plain"></div>
+      <textarea id="paste" placeholder="Or paste names here, one per line"></textarea>
+      <div class="row"><button class="btn pri" id="doPaste">Add pasted names</button><span class="status" id="impMsg"></span></div>
+    </div>
+  </section>
+  <p class="status" id="saveMsg" style="margin-top:20px"></p>
+</div>
+<div class="toast" id="toast"></div>
+
+<script id="state" type="application/json">{"contacts":[],"ts":0}</script>
+<script>
+{
+const CATS=[null,
+ {k:'1',t:'In touch',d:'Close, we talk',v:'--c1'},
+ {k:'2',t:'Reconnect',d:'Lost touch, should fix it',v:'--c2'},
+ {k:'3',t:'Dormant',d:'Fine to let it rest',v:'--c3'},
+ {k:'4',t:"Don't remember",d:'No idea who this is',v:'--c4'}];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S;
+try{S=JSON.parse($('state').textContent)}catch(e){S={contacts:[],ts:0}}
+try{const L=JSON.parse(localStorage.getItem('ctriage')||'null');if(L&&L.ts>S.ts)S=L}catch(e){}
+let cur=0,hist=[],view='sort',filter='all',dls=null;
+
+function persist(){S.ts=Date.now();try{localStorage.setItem('ctriage',JSON.stringify(S))}catch(e){}updSave()}
+function updSave(){$('saveMsg').textContent='Your contacts stay in this browser. Nobody else can see them. Export a CSV from the List to keep a copy.'}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('show'),1800)}
+
+function counts(){const c=[0,0,0,0,0];S.contacts.forEach(x=>c[x.c||0]++);return c}
+function drawBar(){
+  const c=counts(),n=S.contacts.length||1;
+  $('bar').innerHTML=[1,2,3,4].map(i=>`<i style="width:${c[i]/n*100}%;background:var(${CATS[i].v})"></i>`).join('');
+  $('legend').innerHTML=[1,2,3,4].map(i=>`<span><span class="dot" style="background:var(${CATS[i].v})"></span>${CATS[i].t} <b>${c[i]}</b></span>`).join('')+`<span>Left to sort <b>${c[0]}</b> of ${S.contacts.length}</span>`;
+  $('sub').textContent=S.contacts.length?`${S.contacts.length-c[0]} sorted, ${c[0]} to go.`:'Start by importing your contacts.';
+}
+function nextFrom(i){const n=S.contacts.length;for(let k=0;k<n;k++){const j=(i+k)%n;if(!S.contacts[j].c)return j}return -1}
+
+$('tabs').innerHTML=[1,2,3,4].map(i=>`<button class="tab" data-c="${i}" style="--k:var(${CATS[i].v})"><kbd>${i}</kbd><span>${CATS[i].t}</span><small class="status">${CATS[i].d}</small></button>`).join('');
+
+function drawCard(anim){
+  const x=S.contacts[cur],c=counts();
+  const has=x!==undefined&&cur>=0;
+  $('card').classList.toggle('fly',false);
+  if(!S.contacts.length){$('name').textContent='No contacts yet';$('pos').textContent='';$('was').textContent='';$('note').hidden=true;return}
+  $('note').hidden=!has;
+  if(!has){$('name').textContent='All sorted.';$('pos').textContent='';$('was').textContent='Open the List to see your Reconnect pile.';return}
+  $('name').textContent=x.n;$('note').value=x.note||'';
+  $('pos').textContent=`${S.contacts.length-c[0]+(x.c?0:1)} / ${S.contacts.length}`;
+  $('was').textContent=x.c?'Currently: '+CATS[x.c].t:'';
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',+b.dataset.c===x.c));
+  if(anim){void $('card').offsetWidth;$('card').classList.add('fly')}
+}
+function assign(c){
+  if(cur<0||!S.contacts[cur])return;
+  const x=S.contacts[cur];hist.push({i:cur,c:x.c||0,note:x.note||''});
+  x.c=c;x.note=$('note').value.trim();persist();
+  const nx=nextFrom(cur+1);cur=nx;drawBar();drawCard(true);
+}
+function undo(){const h=hist.pop();if(!h)return toast('Nothing to undo');const x=S.contacts[h.i];x.c=h.c;x.note=h.note;cur=h.i;persist();drawBar();drawCard(true)}
+function skip(){if(cur<0)return;const x=S.contacts[cur];x.note=$('note').value.trim();const nx=nextFrom(cur+1);cur=nx===cur?cur:nx;drawCard(true)}
+function back(){if(!S.contacts.length)return;cur=((cur<0?0:cur)-1+S.contacts.length)%S.contacts.length;drawCard(true)}
+
+$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(b)assign(+b.dataset.c)};
+$('undo').onclick=undo;$('skip').onclick=skip;$('back').onclick=back;
+$('note').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('note').blur()}});
+$('note').addEventListener('change',()=>{const x=S.contacts[cur];if(x){x.note=$('note').value.trim();persist()}});
+document.addEventListener('keydown',e=>{
+  if(view!=='sort'||e.metaKey||e.ctrlKey||e.altKey)return;
+  const t=e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;
+  if('1234'.includes(e.key)&&e.key.length===1){e.preventDefault();assign(+e.key)}
+  else if(e.key==='s'||e.key==='S'||e.key==='ArrowRight'){e.preventDefault();skip()}
+  else if(e.key==='ArrowLeft'){e.preventDefault();back()}
+  else if(e.key==='z'||e.key==='Z'||e.key==='Backspace'){e.preventDefault();undo()}
+  else if(e.key==='n'||e.key==='N'){e.preventDefault();$('note').focus()}
+});
+
+function drawList(){
+  const c=counts(),q=$('q').value.trim().toLowerCase();
+  const fs=[['all','All',S.contacts.length],['0','Unsorted',c[0]],...[1,2,3,4].map(i=>[String(i),CATS[i].t,c[i]])];
+  $('chips').innerHTML=fs.map(([k,t,n])=>`<button class="chip${filter===k?' on':''}" data-f="${k}">${t} · ${n}</button>`).join('');
+  const rows=S.contacts.map((x,i)=>[x,i]).filter(([x])=>(filter==='all'||String(x.c||0)===filter)&&(!q||x.n.toLowerCase().includes(q)||(x.note||'').toLowerCase().includes(q)));
+  $('rows').innerHTML=rows.map(([x,i])=>`<tr><td class="nm">${esc(x.n)}</td><td><select data-i="${i}" aria-label="Pile">${[0,1,2,3,4].map(k=>`<option value="${k}"${(x.c||0)===k?' selected':''}>${k?CATS[k].t:'Unsorted'}</option>`).join('')}</select></td><td><input data-i="${i}" value="${esc(x.note||'')}" aria-label="Note"></td></tr>`).join('');
+  $('lcount').textContent=`${rows.length} shown`;
+}
+$('chips').onclick=e=>{const b=e.target.closest('.chip');if(b){filter=b.dataset.f;drawList()}};
+$('q').oninput=drawList;
+$('rows').addEventListener('change',e=>{const i=+e.target.dataset.i,x=S.contacts[i];if(!x)return;
+  if(e.target.tagName==='SELECT')x.c=+e.target.value;else x.note=e.target.value.trim();persist();drawBar();if(e.target.tagName==='SELECT')drawList()});
+
+function csv(){const q=s=>'"'+String(s||'').replace(/"/g,'""')+'"';return 'Name,Pile,Note\n'+S.contacts.map(x=>[q(x.n),q(x.c?CATS[x.c].t:'Unsorted'),q(x.note)].join(',')).join('\n')}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(csv());toast('CSV copied')}catch(e){toast('Copy was blocked by the browser')}};
+$('dl').onclick=async()=>{
+  if(!window.claude){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv()],{type:'text/csv'}));a.download='contacts-triage.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);return}
+  if(!dls)return toast('Download is not available here, use Copy CSV');try{await dls.save({filename:'contacts-triage.csv',data:csv()});}catch(e){toast('Download was cancelled')}};
+
+function qp(s){return s.replace(/=\r?\n/g,'').replace(/(=[0-9A-F]{2})+/gi,m=>{try{return decodeURIComponent(m.replace(/=/g,'%'))}catch(e){return m}})}
+function unesc(s){return s.replace(/\\,/g,',').replace(/\\;/g,';').replace(/\\n/gi,' ').replace(/\\\\/g,'\\').trim()}
+function parse(text,fname){
+  const out=[];
+  if(/BEGIN:VCARD/i.test(text)){
+    const lines=text.replace(/\r\n[ \t]/g,'').replace(/\n[ \t]/g,'').split(/\r?\n/);
+    let fn='',nn='',org='';
+    for(const l of lines){
+      if(/^BEGIN:VCARD/i.test(l)){fn=nn=org=''}
+      else if(/^END:VCARD/i.test(l)){let nm=fn||nn||org;if(nm)out.push(nm)}
+      else{const m=l.match(/^(?:item\d+\.)?(FN|N|ORG)((?:;[^:]*)?):(.*)$/i);if(!m)continue;
+        let v=m[3];if(/QUOTED-PRINTABLE/i.test(m[2]))v=qp(v);
+        const k=m[1].toUpperCase();
+        if(k==='FN')fn=unesc(v);
+        else if(k==='N'){const p=v.split(/(?<!\\);/).map(unesc);nn=[p[3],p[1],p[2],p[0],p[4]].filter(Boolean).join(' ').trim()}
+        else org=unesc(v.split(/(?<!\\);/)[0]);}
+    }
+  }else{
+    const isCsv=/\.csv$/i.test(fname||'')||(text.split('\n')[0]||'').includes(',');
+    text.split(/\r?\n/).forEach((l,i)=>{let v=l;if(isCsv){if(i===0&&/name/i.test(l))return;const m=l.match(/^\s*"((?:[^"]|"")*)"|^([^,]*)/);v=m?(m[1]!==undefined?m[1].replace(/""/g,'"'):m[2]):''}v=v.trim();if(v)out.push(v)});
+  }
+  return out;
+}
+function addNames(names){
+  const have=new Set(S.contacts.map(x=>x.n.toLowerCase()));let add=0;
+  for(const n of names){const k=n.toLowerCase();if(!have.has(k)){have.add(k);S.contacts.push({n,c:0,note:''});add++}}
+  S.contacts.sort((a,b)=>a.n.localeCompare(b.n,undefined,{sensitivity:'base'}));
+  persist();cur=nextFrom(0);drawBar();
+  $('impMsg').textContent=`Added ${add} new name${add===1?'':'s'} (${names.length-add} already there). Total ${S.contacts.length}.`;
+  if(add)setTimeout(()=>show('sort'),900);
+}
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const n=parse(String(r.result),f.name);if(!n.length){$('impMsg').textContent='No names found in that file.';return}addNames(n)};r.readAsText(f)};
+$('doPaste').onclick=()=>{const n=parse($('paste').value,'');if(!n.length)return toast('Paste at least one name');addNames(n);$('paste').value=''};
+
+function show(v){view=v;$('sortView').hidden=v!=='sort';$('listView').hidden=v!=='list';$('impView').hidden=v!=='imp';
+  [['vSort','sort'],['vList','list'],['vImp','imp']].forEach(([b,k])=>$(b).classList.toggle('pri',k===v));
+  if(v==='list')drawList();if(v==='sort')drawCard()}
+$('vSort').onclick=()=>show('sort');$('vList').onclick=()=>show('list');$('vImp').onclick=()=>show('imp');
+
+cur=nextFrom(0);drawBar();updSave();show(S.contacts.length?'sort':'imp');
+(async()=>{try{dls=await claude.use('downloads')}catch(e){}})();
+}
+</script>
+</body>
+</html>
